@@ -581,6 +581,17 @@ describe("unusable summarization responses (issue #6: no-text responses)", () =>
 		expect(appendedInstruction(ctx, 1)).toContain("Thinking is disabled for this task");
 	});
 
+	test("sets no maxTokens: the provider sizes output like the built-in compaction (pi #9512)", async () => {
+		const api = freshExtension();
+		const ctx = makeCtx({ sessionId: "s16", cwd: projectDir, notify: () => {}, messages: [makeSummaryMessage()] });
+
+		const result = await fire(api, "session_before_compact", beforeCompactEvent("entry-2"), ctx);
+		expect(result).toBeDefined();
+		expect(ctx.calls).toHaveLength(1);
+		const options = ctx.calls[0]![2] as Record<string, unknown>;
+		expect(options).not.toHaveProperty("maxTokens");
+	});
+
 	test("gives up after three attempts and saves the model output to a file", async () => {
 		const api = freshExtension();
 		const ctx = makeCtx({

@@ -697,15 +697,19 @@ export default function (pi: ExtensionAPI) {
 				],
 			});
 
-		// 3. One LLM call through the configured provider. Same token budget
-		//    and thinking level as the built-in compaction, and the same
-		//    session id the agent uses so cache-aware backends route to the
-		//    same cache. Cache retention stays at the default ("short") — we
-		//    want the read, unlike the built-in one-off which uses "none".
-		const maxTokens = Math.min(
-			Math.floor(0.8 * preparation.settings.reserveTokens),
-			model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY,
-		);
+		// 3. One LLM call through the configured provider. Same thinking level
+		//    as the built-in compaction, and the same session id the agent uses
+		//    so cache-aware backends route to the same cache. Cache retention
+		//    stays at the default ("short") — we want the read, unlike the
+		//    built-in one-off which uses "none".
+		//
+		//    No maxTokens, like the built-in compaction (pi #9512 / #11036): the
+		//    provider layer sizes output from the actual request — the model's
+		//    output limit, reduced to fit the remaining context — as for normal
+		//    turns. The old 0.8 * reserveTokens cap (~13k by default) had to
+		//    hold both thinking and summary, so reasoning models ran it out in
+		//    their thinking phase. reserveTokens now only controls when
+		//    compaction starts.
 		// Mirror pi's request wrapper (sdk.ts buildRequestOptions): the agent's
 		// requests carry the provider timeout/transport/retry settings from pi's
 		// settings, so the compaction request uses the same values.
@@ -713,7 +717,6 @@ export default function (pi: ExtensionAPI) {
 		const httpIdleTimeoutMs =
 			typeof settings.httpIdleTimeoutMs === "number" ? settings.httpIdleTimeoutMs : 300_000;
 		const streamOptions: {
-			maxTokens: number;
 			signal: AbortSignal;
 			sessionId: string;
 			cacheRetention: "short";
@@ -725,7 +728,6 @@ export default function (pi: ExtensionAPI) {
 			transport?: PiSettings["transport"];
 			thinkingBudgets?: PiSettings["thinkingBudgets"];
 		} = {
-			maxTokens,
 			signal,
 			sessionId: ctx.sessionManager.getSessionId(),
 			cacheRetention: "short",
